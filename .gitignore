@@ -21,3 +21,6 @@ dashboard_results.png
 server.log
 server_err.log
 ss_*.png
+
+# Office lock files
+~$*
