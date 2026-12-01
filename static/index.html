@@ -51,13 +51,17 @@
     <!-- Header -->
     <div class="bg-brand-600 px-8 py-6 flex flex-col items-center gap-3">
       <!-- Toyota logo -->
-      <svg viewBox="0 0 220 158" class="w-24 h-16 drop-shadow-lg" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <!-- Outer oval -->
-        <ellipse cx="110" cy="82" rx="107" ry="74" stroke="white" stroke-width="9"/>
-        <!-- Vertical center oval -->
-        <ellipse cx="110" cy="86" rx="41" ry="70" stroke="white" stroke-width="9"/>
-        <!-- Horizontal crossbar oval -->
-        <ellipse cx="110" cy="42" rx="71" ry="24" stroke="white" stroke-width="9"/>
+      <svg viewBox="0 0 300 200" class="w-28 h-[4.7rem] drop-shadow-lg" role="img" aria-label="Toyota" xmlns="http://www.w3.org/2000/svg">
+        <!-- Toyota emblem: three overlapping rings, thicker at the sides like the official mark.
+             Each ring = outer ellipse minus inner ellipse (evenodd fill). -->
+        <g fill="white" fill-rule="evenodd">
+          <!-- Outer oval -->
+          <path d="M0,100 a150,100 0 1,0 300,0 a150,100 0 1,0 -300,0 Z M16,100 a134,90 0 1,0 268,0 a134,90 0 1,0 -268,0 Z"/>
+          <!-- Vertical oval (full height, tangent to the outer ring top and bottom) -->
+          <path d="M103,100 a47,90 0 1,0 94,0 a47,90 0 1,0 -94,0 Z M115,100 a35,83 0 1,0 70,0 a35,83 0 1,0 -70,0 Z"/>
+          <!-- Horizontal crossbar oval (tangent to the outer ring top) -->
+          <path d="M50,51 a100,41 0 1,0 200,0 a100,41 0 1,0 -200,0 Z M64,49 a86,33 0 1,0 172,0 a86,33 0 1,0 -172,0 Z"/>
+        </g>
       </svg>
       <div class="text-center">
         <h1 class="text-white font-extrabold text-xl tracking-tight">NANDI TOYOTA</h1>
