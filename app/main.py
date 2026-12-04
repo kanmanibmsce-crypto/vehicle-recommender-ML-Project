@@ -19,7 +19,7 @@ from .events import EventStore
 from .query_parser import parse_query
 from .recommender import Recommender, _clean
 from .schemas import (CustomerProfile, CustomerProfileIn, EventIn,
-                      LoginIn, LoginOut, Preferences, RecommendRequest,
+                      LoginHintOut, LoginIn, LoginOut, Preferences, RecommendRequest,
                       RecommendResponse, SearchRequest, SearchResponse,
                       TestDriveBookingIn, TestDriveBookingOut, TestDriveUpdateIn)
 
@@ -76,6 +76,12 @@ def create_app(db_path=C.DB_PATH) -> FastAPI:
         if creds.username != C.ADMIN_USER or creds.password != C.ADMIN_PASSWORD:
             raise HTTPException(401, "Invalid username or password")
         return LoginOut(access_token=create_token(creds.username), username=creds.username)
+
+    @app.get("/api/login-hint", response_model=LoginHintOut)
+    def login_hint():
+        if not C.SHOW_LOGIN_HINT:
+            return LoginHintOut(enabled=False)
+        return LoginHintOut(enabled=True, username=C.ADMIN_USER, password=C.ADMIN_PASSWORD)
 
     @app.get("/api/health")
     def health():

@@ -7,7 +7,7 @@ import jwt
 
 from . import config as C
 
-_SKIP_PATHS = {"/api/login", "/api/health", "/"}
+_SKIP_PATHS = {"/api/login", "/api/login-hint", "/api/health", "/"}
 
 
 def create_token(username: str) -> str:

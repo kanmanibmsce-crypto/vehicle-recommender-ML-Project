@@ -22,6 +22,21 @@ def test_health(client):
     assert r.status_code == 200 and r.json()["vehicles"] > 0
 
 
+def test_login_hint_public_and_valid(tmp_path):
+    c = TestClient(create_app(db_path=tmp_path / "events.db"))  # no auth header
+    h = c.get("/api/login-hint").json()
+    assert h["enabled"] is True
+    r = c.post("/api/login", json={"username": h["username"], "password": h["password"]})
+    assert r.status_code == 200
+
+
+def test_login_hint_disabled(tmp_path, monkeypatch):
+    from app import config as C
+    monkeypatch.setattr(C, "SHOW_LOGIN_HINT", False)
+    c = TestClient(create_app(db_path=tmp_path / "events.db"))
+    assert c.get("/api/login-hint").json() == {"enabled": False, "username": None, "password": None}
+
+
 def test_options(client):
     assert "features" in client.get("/api/options").json()
 

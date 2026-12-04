@@ -122,3 +122,9 @@ class LoginOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     username: str
+
+
+class LoginHintOut(BaseModel):
+    enabled: bool
+    username: str | None = None
+    password: str | None = None

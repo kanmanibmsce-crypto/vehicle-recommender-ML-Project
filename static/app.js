@@ -147,6 +147,21 @@ function hideLoginOverlay() {
   $("#app-shell").classList.remove("hidden");
 }
 
+async function loadLoginHint() {
+  try {
+    const h = await fetch("/api/login-hint").then(r => r.ok ? r.json() : null);
+    if (!h || !h.enabled) return;
+    $("#login-hint-user").textContent = h.username;
+    $("#login-hint-pass").textContent = h.password;
+    $("#login-hint").classList.remove("hidden");
+  } catch (_) { /* hint is optional */ }
+}
+
+function fillLoginHint() {
+  $("#login-username").value = $("#login-hint-user").textContent;
+  $("#login-password").value = $("#login-hint-pass").textContent;
+}
+
 function togglePwdVisibility() {
   const inp = $("#login-password"), icon = $("#pwd-eye");
   if (inp.type === "password") { inp.type = "text"; icon.classList.replace("fa-eye","fa-eye-slash"); }
@@ -1339,6 +1354,7 @@ async function initApp() {
 /* ── Bootstrap: check saved token before showing app ─────────────────── */
 document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("login-form").addEventListener("submit", handleLogin);
+  loadLoginHint();
   if (getToken()) {
     hideLoginOverlay();
     initApp();

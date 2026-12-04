@@ -69,6 +69,8 @@ VALID_EVENT_TYPES = {"impression", "click", "save", "compare", "test_drive", "pu
 # --- Auth (single-admin login) -------------------------------------------
 ADMIN_USER = os.environ.get("ADMIN_USER", "nandi")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "Toyota@123")
+# Show the login credentials on the sign-in page (demo deployments). Set to "0" to hide.
+SHOW_LOGIN_HINT = os.environ.get("SHOW_LOGIN_HINT", "1").lower() not in {"0", "false", "no"}
 JWT_SECRET = os.environ.get("JWT_SECRET", "change-me-in-production-use-env-var")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRY_HOURS = 8
