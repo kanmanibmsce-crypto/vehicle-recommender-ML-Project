@@ -1208,6 +1208,7 @@ async function saveNewProfile(e) {
     sub:          $("#np-sub").value.trim(),
     phone:        $("#np-phone").value.trim(),
     enquiry_date: $("#np-enq-date").value,
+    entered_by:   $("#np-entered-by").value.trim(),
     budgetMin: parseFloat($("#np-budget-min").value || 0),
     budgetMax: parseFloat($("#np-budget-max").value || 25),
     fuels:     [...npFuels],
@@ -1253,6 +1254,7 @@ function showProfileDetail(p) {
   $("#pd-sub").textContent  = p.sub || "Customer profile";
   $("#pd-phone").textContent = p.phone || "—";
   $("#pd-enq-date").textContent = p.enquiry_date || "—";
+  $("#pd-entered-by").textContent = p.entered_by || "—";
   $("#pd-budget").textContent = `₹${p.budgetMin ?? 0} L – ₹${p.budgetMax ?? "—"} L`;
 
   const fuelsEl = $("#pd-fuels");
