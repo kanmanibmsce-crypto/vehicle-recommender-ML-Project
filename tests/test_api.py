@@ -210,7 +210,7 @@ class FakeRedis:
         raise AssertionError(f"unexpected command {cmd}")
 
 
-PROFILE = {"name": "Test Customer", "phone": "9876543210", "entered_by": "Suresh Kumar",
+PROFILE = {"name": "Test Customer", "phone": "9876543210", "entered_by": "Suresh Kumar", "department": "Sales",
            "budgetMin": 8, "budgetMax": 15,
            "fuels": ["petrol"], "trans": "manual"}
 
@@ -239,6 +239,7 @@ def test_profiles_shared_across_instances_with_redis(tmp_path):
     assert [p["id"] for p in listed.json()] == ["kumar", pid]   # seeded once, then new
     assert listed.json()[1]["phone"] == "9876543210"
     assert listed.json()[1]["entered_by"] == "Suresh Kumar"
+    assert listed.json()[1]["department"] == "Sales"
 
     assert b.delete(f"/api/profiles/{pid}").status_code == 204
     assert [p["id"] for p in a.get("/api/profiles").json()] == ["kumar"]

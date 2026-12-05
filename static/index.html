@@ -239,7 +239,7 @@
                             </div>
                             <p id="active-lead-sub" class="text-xs text-slate-500 mt-0.5">Select a quick profile or set preferences below.</p>
                             <p id="active-lead-entered-by" class="text-[11px] text-slate-500 mt-0.5 hidden">
-                                <i class="fa-solid fa-user-tie mr-1 text-slate-400"></i>Entered by: <span id="active-lead-entered-by-name" class="font-bold text-slate-700"></span>
+                                <i class="fa-solid fa-user-tie mr-1 text-slate-400"></i>Entered by: <span id="active-lead-entered-by-name" class="font-bold text-slate-700"></span><span id="active-lead-department" class="text-slate-500"></span>
                             </p>
                         </div>
                     </div>
@@ -649,12 +649,21 @@
           </div>
         </div>
       </div>
-      <!-- Entered By -->
-      <div class="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-        <i class="fa-solid fa-user-tie text-slate-500 w-4 text-center"></i>
-        <div>
-          <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wide">Entered By (Executive)</p>
-          <p id="pd-entered-by" class="font-bold text-slate-900"></p>
+      <!-- Entered By & Department -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+          <i class="fa-solid fa-user-tie text-slate-500 w-4 text-center"></i>
+          <div>
+            <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wide">Entered By (Executive)</p>
+            <p id="pd-entered-by" class="font-bold text-slate-900"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+          <i class="fa-solid fa-building text-slate-500 w-4 text-center"></i>
+          <div>
+            <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wide">Department</p>
+            <p id="pd-department" class="font-bold text-slate-900"></p>
+          </div>
         </div>
       </div>
       <!-- Budget -->
@@ -740,8 +749,8 @@
                 </div>
             </div>
 
-            <!-- Phone, Enquiry Date & Entered By -->
-            <div class="grid grid-cols-3 gap-3">
+            <!-- Phone & Enquiry Date -->
+            <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="font-bold text-slate-700 block mb-1">Phone Number</label>
                     <input id="np-phone" type="tel" maxlength="20" placeholder="e.g. 9876543210"
@@ -752,10 +761,27 @@
                     <input id="np-enq-date" type="date"
                         class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-semibold text-slate-800 focus:outline-none focus:border-brand-500">
                 </div>
+            </div>
+
+            <!-- Entered By & Department -->
+            <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="font-bold text-slate-700 block mb-1">Entered By (Executive) *</label>
                     <input id="np-entered-by" type="text" required maxlength="100" placeholder="Your name"
                         class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-semibold text-slate-800 focus:outline-none focus:border-brand-500">
+                </div>
+                <div>
+                    <label class="font-bold text-slate-700 block mb-1">Department *</label>
+                    <input id="np-department" type="text" required maxlength="100" list="np-department-options" placeholder="e.g. Sales"
+                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-semibold text-slate-800 focus:outline-none focus:border-brand-500">
+                    <datalist id="np-department-options">
+                        <option value="Sales"></option>
+                        <option value="Service"></option>
+                        <option value="Finance"></option>
+                        <option value="Insurance"></option>
+                        <option value="Accessories"></option>
+                        <option value="Customer Relations"></option>
+                    </datalist>
                 </div>
             </div>
 
@@ -830,6 +856,6 @@
     </div>
 </div>
 
-<script src="/static/app.js?v=19"></script>
+<script src="/static/app.js?v=20"></script>
 </body>
 </html>
