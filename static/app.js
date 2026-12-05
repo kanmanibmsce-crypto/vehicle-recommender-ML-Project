@@ -42,6 +42,24 @@ function updateLocalBooking(id, changes) {
     localStorage.setItem("dm_bookings", JSON.stringify(list.slice(0, 200)));
   } catch (_) {}
 }
+/* ── Local profile cache (Vercel /tmp is per-instance and ephemeral, so the
+   server copy can vanish between requests — the browser copy survives logout) ── */
+function getLocalProfiles() {
+  try { return JSON.parse(localStorage.getItem("dm_profiles") || "[]"); } catch (_) { return []; }
+}
+function setLocalProfiles(list) {
+  try { localStorage.setItem("dm_profiles", JSON.stringify(list)); } catch (_) {}
+}
+function getDeletedProfileIds() {
+  try { return JSON.parse(localStorage.getItem("dm_profiles_deleted") || "[]"); } catch (_) { return []; }
+}
+function markProfileDeleted(id) {
+  try {
+    const ids = getDeletedProfileIds();
+    if (!ids.includes(id)) ids.push(id);
+    localStorage.setItem("dm_profiles_deleted", JSON.stringify(ids.slice(-500)));
+  } catch (_) {}
+}
 let posChart       = null;
 
 const PRETTY = {
@@ -1203,7 +1221,16 @@ async function saveNewProfile(e) {
   btn.disabled = true;
   btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Saving…';
   try {
-    const saved = await api("/api/profiles", profile);
+    let saved;
+    try {
+      saved = await api("/api/profiles", profile);
+    } catch (_) {
+      // Server unreachable or failed — keep the profile in the browser anyway.
+      saved ={ id: "local_" + Date.now().toString(36), ...profile };
+    }
+    const local = getLocalProfiles().filter(p => p.id !== saved.id);
+    local.push(saved);
+    setLocalProfiles(local);
     closeAddProfileModal();
     showToast(`Profile "${saved.name}" saved!`, "success");
     loadSavedProfiles();
@@ -1274,7 +1301,15 @@ function showLeadDetail(key) {
 
 async function loadSavedProfiles() {
   try {
-    const profiles = await api("/api/profiles");
+    let serverProfiles = [];
+    try { serverProfiles = await api("/api/profiles"); } catch (_) {}
+    // Merge: browser copy first (it survives Vercel cold starts), then any
+    // server-only profiles; skip anything the user deleted.
+    const deleted = new Set(getDeletedProfileIds());
+    const local = getLocalProfiles().filter(p => !deleted.has(p.id));
+    const seen = new Set(local.map(p => p.id));
+    const profiles = [...local, ...serverProfiles.filter(p => !seen.has(p.id) && !deleted.has(p.id))];
+    setLocalProfiles(profiles);
     const container = $("#saved-profiles-container");
     if (!container) return;
     container.innerHTML = "";
@@ -1299,13 +1334,12 @@ async function loadSavedProfiles() {
 }
 
 async function deleteProfile(id) {
-  try {
-    await api(`/api/profiles/${id}`, null, "DELETE");
-    showToast("Profile removed", "info");
-    loadSavedProfiles();
-  } catch (err) {
-    showToast("Delete failed: " + err.message, "error");
-  }
+  markProfileDeleted(id);
+  setLocalProfiles(getLocalProfiles().filter(p => p.id !== id));
+  // Server copy may already be gone (fresh Vercel instance) — 404 is fine.
+  try { await api(`/api/profiles/${id}`, null, "DELETE"); } catch (_) {}
+  showToast("Profile removed", "info");
+  loadSavedProfiles();
 }
 
 function loadProfileFromObj(p) {
