@@ -86,15 +86,24 @@ class RedisProfileStore:
             return
         self._seeded = True
         # SET NX succeeds only the very first time, across all instances.
-        if self.send(["SET", SEEDED_KEY, "1", "NX"]) and self.seed_path and self.seed_path.exists():
-            for p in json.loads(self.seed_path.read_text(encoding="utf-8")):
+        if self.send(["SET", SEEDED_KEY, "1", "NX"]):
+            for p in self._seed_profiles():
                 self.send(["HSETNX", HASH_KEY, p["id"], json.dumps(p, ensure_ascii=False)])
 
     def list(self) -> list[dict]:
         self._seed_once()
         flat = self.send(["HGETALL", HASH_KEY]) or []
         profiles = [json.loads(v) for v in flat[1::2]]
-        return sorted(profiles, key=lambda p: p.get("created_at", ""))
+        # Redis hashes are unordered. Undated sample profiles keep the seed file's
+        # order and come first; everything saved later follows oldest → newest.
+        seed_order = {p["id"]: i for i, p in enumerate(self._seed_profiles())}
+        return sorted(profiles, key=lambda p: (
+            p.get("created_at", ""), seed_order.get(p["id"], len(seed_order)), p["id"]))
+
+    def _seed_profiles(self) -> list[dict]:
+        if self.seed_path and self.seed_path.exists():
+            return json.loads(self.seed_path.read_text(encoding="utf-8"))
+        return []
 
     def add(self, profile: dict) -> None:
         self._seed_once()

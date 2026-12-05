@@ -1,3 +1,4 @@
+import json
 import pytest
 from fastapi.testclient import TestClient
 
@@ -250,3 +251,18 @@ def test_profiles_file_fallback(tmp_path):
     assert r.status_code == 201 and r.headers["X-Profile-Store"] == "local"
     assert len(c.get("/api/profiles").json()) == 1
     assert c.post("/api/profiles", json={"name": ""}).status_code == 422
+
+
+def test_redis_profiles_keep_seed_order_then_newest_last(tmp_path):
+    from app.profile_store import RedisProfileStore
+    seed = tmp_path / "seed.json"
+    ids = ["kumar", "mehta", "ananya", "suresh_family", "krishna", "dass"]
+    seed.write_text(json.dumps([{"id": i, "name": i} for i in ids]), encoding="utf-8")
+    redis = FakeRedis()
+    c = _login(TestClient(create_app(tmp_path / "e.db", RedisProfileStore(redis, seed))))
+    c.get("/api/profiles")                                    # triggers seeding
+    redis.hashes["dm:profiles"] = dict(reversed(list(redis.hashes["dm:profiles"].items())))
+    first = c.post("/api/profiles", json={**PROFILE, "name": "Amy"}).json()["id"]   # names sort in save order: same-ms ties (Windows clock) stay stable
+    second = c.post("/api/profiles", json={**PROFILE, "name": "Zed"}).json()["id"]
+    for _ in range(3):                                        # stable on every load
+        assert [p["id"] for p in c.get("/api/profiles").json()] == ids + [first, second]
