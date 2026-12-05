@@ -1224,9 +1224,11 @@ async function saveNewProfile(e) {
     let saved;
     try {
       saved = await api("/api/profiles", profile);
-    } catch (_) {
-      // Server unreachable or failed — keep the profile in the browser anyway.
-      saved ={ id: "local_" + Date.now().toString(36), ...profile };
+    } catch (err) {
+      // With the shared database, a failed save must be reported, not hidden.
+      if (profilesDurable) throw err;
+      // No database: keep the profile in this browser anyway.
+      saved = { id: "local_" + Date.now().toString(36), ...profile };
     }
     const local = getLocalProfiles().filter(p => p.id !== saved.id);
     local.push(saved);
@@ -1299,16 +1301,51 @@ function showLeadDetail(key) {
   if (p) showProfileDetail(p);
 }
 
+// True when the server stores profiles in the shared database (Redis), so the
+// server list is authoritative and identical on every device.
+let profilesDurable = false;
+
+async function fetchServerProfiles() {
+  const token = getToken();
+  const res = await fetch("/api/profiles", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (res.status === 401) { logout(); throw new Error("Session expired"); }
+  if (!res.ok) throw new Error(res.statusText);
+  return { profiles: await res.json(), durable: res.headers.get("X-Profile-Store") === "durable" };
+}
+
+// One-time upload of profiles this browser saved before the database existed.
+async function migrateLocalProfiles(serverProfiles) {
+  try { if (localStorage.getItem("dm_profiles_migrated")) return false; } catch (_) { return false; }
+  const deleted = new Set(getDeletedProfileIds());
+  const onServer = new Set(serverProfiles.map(p => p.id));
+  const pending = getLocalProfiles().filter(p => !onServer.has(p.id) && !deleted.has(p.id));
+  let uploaded = 0;
+  for (const p of pending) {
+    const { id, created_at, ...body } = p;
+    try { await api("/api/profiles", body); uploaded++; } catch (_) {}
+  }
+  try { localStorage.setItem("dm_profiles_migrated", "1"); } catch (_) {}
+  return uploaded > 0;
+}
+
 async function loadSavedProfiles() {
   try {
-    let serverProfiles = [];
-    try { serverProfiles = await api("/api/profiles"); } catch (_) {}
-    // Merge: browser copy first (it survives Vercel cold starts), then any
-    // server-only profiles; skip anything the user deleted.
-    const deleted = new Set(getDeletedProfileIds());
-    const local = getLocalProfiles().filter(p => !deleted.has(p.id));
-    const seen = new Set(local.map(p => p.id));
-    const profiles = [...local, ...serverProfiles.filter(p => !seen.has(p.id) && !deleted.has(p.id))];
+    let profiles;
+    let server = null;
+    try { server = await fetchServerProfiles(); } catch (_) {}
+    profilesDurable = !!server?.durable;
+    if (profilesDurable) {
+      if (await migrateLocalProfiles(server.profiles)) server = await fetchServerProfiles();
+      profiles = server.profiles;          // shared database is the source of truth
+    } else {
+      // No database: merge browser copy (survives Vercel cold starts) with any
+      // server-only profiles; skip anything the user deleted.
+      const serverProfiles = server?.profiles || [];
+      const deleted = new Set(getDeletedProfileIds());
+      const local = getLocalProfiles().filter(p => !deleted.has(p.id));
+      const seen = new Set(local.map(p => p.id));
+      profiles = [...local, ...serverProfiles.filter(p => !seen.has(p.id) && !deleted.has(p.id))];
+    }
     setLocalProfiles(profiles);
     const container = $("#saved-profiles-container");
     if (!container) return;
@@ -1334,10 +1371,17 @@ async function loadSavedProfiles() {
 }
 
 async function deleteProfile(id) {
+  try {
+    await api(`/api/profiles/${id}`, null, "DELETE");
+  } catch (err) {
+    // 404 = already gone (or only ever saved in this browser) — that's fine.
+    if (profilesDurable && !/not found/i.test(err.message)) {
+      showToast("Delete failed: " + err.message, "error");
+      return;
+    }
+  }
   markProfileDeleted(id);
   setLocalProfiles(getLocalProfiles().filter(p => p.id !== id));
-  // Server copy may already be gone (fresh Vercel instance) — 404 is fine.
-  try { await api(`/api/profiles/${id}`, null, "DELETE"); } catch (_) {}
   showToast("Profile removed", "info");
   loadSavedProfiles();
 }

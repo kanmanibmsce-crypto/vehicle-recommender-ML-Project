@@ -5,17 +5,19 @@ Docs: http://127.0.0.1:8000/docs
 """
 from __future__ import annotations
 
-import json
 import re
 import uuid
+from datetime import datetime, timezone
+from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import config as C
 from .auth import create_token, is_public_path, verify_token
 from .events import EventStore
+from .profile_store import ProfileStore, store_from_env
 from .query_parser import parse_query
 from .recommender import Recommender, _clean
 from .schemas import (CustomerProfile, CustomerProfileIn, EventIn,
@@ -24,28 +26,8 @@ from .schemas import (CustomerProfile, CustomerProfileIn, EventIn,
                       TestDriveBookingIn, TestDriveBookingOut, TestDriveUpdateIn)
 
 _PROFILES_COMMITTED = C.BASE_DIR / "data" / "customer_profiles.json"
-# On Vercel the checkout dir is read-only; write profiles to /tmp instead.
-_PROFILES_PATH = C.BASE_DIR / "data" / "customer_profiles.json"
-if C._ON_VERCEL:
-    import os as _os
-    _PROFILES_PATH = _os.path.join("/tmp", "customer_profiles.json")  # type: ignore[assignment]
-    _PROFILES_PATH = type(_PROFILES_COMMITTED)(_PROFILES_PATH)
-
-
-def _load_profiles() -> list[dict]:
-    # On Vercel, seed /tmp from the committed file if it hasn't been written yet.
-    if C._ON_VERCEL and not _PROFILES_PATH.exists() and _PROFILES_COMMITTED.exists():
-        import shutil
-        shutil.copy(_PROFILES_COMMITTED, _PROFILES_PATH)
-    if _PROFILES_PATH.exists():
-        return json.loads(_PROFILES_PATH.read_text(encoding="utf-8"))
-    return []
-
-
-def _save_profiles(profiles: list[dict]) -> None:
-    _PROFILES_PATH.write_text(
-        json.dumps(profiles, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
+# On Vercel the checkout dir is read-only; the file fallback lives in /tmp there.
+_PROFILES_FILE = Path("/tmp/customer_profiles.json") if C._ON_VERCEL else _PROFILES_COMMITTED
 
 
 def _make_id(name: str, existing: set[str]) -> str:
@@ -55,12 +37,13 @@ def _make_id(name: str, existing: set[str]) -> str:
     return f"{base}_{uuid.uuid4().hex[:4]}"
 
 
-def create_app(db_path=C.DB_PATH) -> FastAPI:
+def create_app(db_path=C.DB_PATH, profile_store: ProfileStore | None = None) -> FastAPI:
     app = FastAPI(title="AI Vehicle Recommender", version="0.1.0",
                   description="Content-based vehicle recommendations with explanations.")
     store = EventStore(db_path)
     rec = Recommender(store=store)
     app.state.store, app.state.rec = store, rec
+    profiles_db = profile_store or store_from_env(_PROFILES_FILE, _PROFILES_COMMITTED)
 
     @app.middleware("http")
     async def auth_middleware(request: Request, call_next):
@@ -158,27 +141,28 @@ def create_app(db_path=C.DB_PATH) -> FastAPI:
     def metrics():
         return store.metrics()
 
-    @app.get("/api/profiles")
-    def list_profiles():
-        return _load_profiles()
+    def _profile_store_header(response: Response) -> None:
+        # Lets the UI know whether the server copy is shared/durable (Redis) or not.
+        response.headers["X-Profile-Store"] = "durable" if profiles_db.durable else "local"
 
-    @app.post("/api/profiles", status_code=201)
-    def create_profile(p: CustomerProfileIn):
-        profiles = _load_profiles()
-        existing_ids = {pr["id"] for pr in profiles}
-        new_id = _make_id(p.name, existing_ids)
-        profile = {"id": new_id, **p.model_dump()}
-        profiles.append(profile)
-        _save_profiles(profiles)
+    @app.get("/api/profiles", response_model=list[CustomerProfile])
+    def list_profiles(response: Response):
+        _profile_store_header(response)
+        return profiles_db.list()
+
+    @app.post("/api/profiles", status_code=201, response_model=CustomerProfile)
+    def create_profile(p: CustomerProfileIn, response: Response):
+        _profile_store_header(response)
+        existing_ids = {pr["id"] for pr in profiles_db.list()}
+        profile = {"id": _make_id(p.name, existing_ids), **p.model_dump(),
+                   "created_at": datetime.now(timezone.utc).isoformat()}
+        profiles_db.add(profile)
         return profile
 
     @app.delete("/api/profiles/{profile_id}", status_code=204)
     def delete_profile(profile_id: str):
-        profiles = _load_profiles()
-        updated = [p for p in profiles if p["id"] != profile_id]
-        if len(updated) == len(profiles):
+        if not profiles_db.delete(profile_id):
             raise HTTPException(404, "Profile not found")
-        _save_profiles(updated)
 
     static_dir = C.BASE_DIR / "static"
     app.mount("/static", StaticFiles(directory=static_dir), name="static")

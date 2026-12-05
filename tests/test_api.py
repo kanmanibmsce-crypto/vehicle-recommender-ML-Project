@@ -181,3 +181,72 @@ def test_update_partial_fields(client):
     assert b["sales_officer"] == "Anita Rao"
     assert b["completed"] == 0
     assert b["taken_date"] is None
+
+
+# ── Customer profiles ─────────────────────────────────────────────────────
+class FakeRedis:
+    """In-memory stand-in for the Upstash REST endpoint (only the commands we use)."""
+    def __init__(self):
+        self.kv, self.hashes = {}, {}
+
+    def __call__(self, cmd):
+        op, key, *args = cmd
+        h = self.hashes.setdefault(key, {})
+        if op == "SET":
+            if "NX" in args and key in self.kv:
+                return None
+            self.kv[key] = args[0]
+            return "OK"
+        if op == "HSET":
+            h[args[0]] = args[1]; return 1
+        if op == "HSETNX":
+            if args[0] in h: return 0
+            h[args[0]] = args[1]; return 1
+        if op == "HGETALL":
+            return [x for kv in h.items() for x in kv]
+        if op == "HDEL":
+            return int(h.pop(args[0], None) is not None)
+        raise AssertionError(f"unexpected command {cmd}")
+
+
+PROFILE = {"name": "Test Customer", "phone": "9876543210", "budgetMin": 8, "budgetMax": 15,
+           "fuels": ["petrol"], "trans": "manual"}
+
+
+def _login(c):
+    token = c.post("/api/login", json={"username": "nandi", "password": "Toyota@123"}).json()["access_token"]
+    c.headers.update({"Authorization": f"Bearer {token}"})
+    return c
+
+
+def test_profiles_shared_across_instances_with_redis(tmp_path):
+    from app.profile_store import RedisProfileStore
+    redis = FakeRedis()
+    seed = tmp_path / "seed.json"
+    seed.write_text('[{"id": "kumar", "name": "Raj Kumar"}]', encoding="utf-8")
+    # Two separate app instances = two Vercel lambdas / two devices, one shared Redis.
+    a = _login(TestClient(create_app(tmp_path / "a.db", RedisProfileStore(redis, seed))))
+    b = _login(TestClient(create_app(tmp_path / "b.db", RedisProfileStore(redis, seed))))
+
+    r = a.post("/api/profiles", json=PROFILE)
+    assert r.status_code == 201 and r.headers["X-Profile-Store"] == "durable"
+    pid = r.json()["id"]
+
+    listed = b.get("/api/profiles")
+    assert listed.headers["X-Profile-Store"] == "durable"
+    assert [p["id"] for p in listed.json()] == ["kumar", pid]   # seeded once, then new
+    assert listed.json()[1]["phone"] == "9876543210"
+
+    assert b.delete(f"/api/profiles/{pid}").status_code == 204
+    assert [p["id"] for p in a.get("/api/profiles").json()] == ["kumar"]
+    assert a.delete(f"/api/profiles/{pid}").status_code == 404
+
+
+def test_profiles_file_fallback(tmp_path):
+    from app.profile_store import FileProfileStore
+    c = _login(TestClient(create_app(tmp_path / "e.db", FileProfileStore(tmp_path / "p.json"))))
+    assert c.get("/api/profiles").json() == []
+    r = c.post("/api/profiles", json=PROFILE)
+    assert r.status_code == 201 and r.headers["X-Profile-Store"] == "local"
+    assert len(c.get("/api/profiles").json()) == 1
+    assert c.post("/api/profiles", json={"name": ""}).status_code == 422
