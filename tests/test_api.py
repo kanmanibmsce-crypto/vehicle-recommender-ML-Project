@@ -211,6 +211,7 @@ class FakeRedis:
 
 
 PROFILE = {"name": "Test Customer", "phone": "9876543210", "entered_by": "Suresh Kumar", "department": "Sales",
+           "branch": "Koramangala",
            "budgetMin": 8, "budgetMax": 15,
            "fuels": ["petrol"], "trans": "manual"}
 
@@ -240,6 +241,7 @@ def test_profiles_shared_across_instances_with_redis(tmp_path):
     assert listed.json()[1]["phone"] == "9876543210"
     assert listed.json()[1]["entered_by"] == "Suresh Kumar"
     assert listed.json()[1]["department"] == "Sales"
+    assert listed.json()[1]["branch"] == "Koramangala"
 
     assert b.delete(f"/api/profiles/{pid}").status_code == 204
     assert [p["id"] for p in a.get("/api/profiles").json()] == ["kumar"]

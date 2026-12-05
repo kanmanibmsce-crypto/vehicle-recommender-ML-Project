@@ -666,6 +666,13 @@
           </div>
         </div>
       </div>
+      <div class="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+        <i class="fa-solid fa-location-dot text-slate-500 w-4 text-center"></i>
+        <div>
+          <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wide">Branch</p>
+          <p id="pd-branch" class="font-bold text-slate-900"></p>
+        </div>
+      </div>
       <!-- Budget -->
       <div class="flex items-center gap-3 p-3 bg-emerald-50 border border-emerald-100 rounded-xl">
         <i class="fa-solid fa-indian-rupee-sign text-emerald-600 w-4 text-center"></i>
@@ -763,8 +770,8 @@
                 </div>
             </div>
 
-            <!-- Entered By & Department -->
-            <div class="grid grid-cols-2 gap-3">
+            <!-- Entered By, Department & Branch -->
+            <div class="grid grid-cols-3 gap-3">
                 <div>
                     <label class="font-bold text-slate-700 block mb-1">Entered By (Executive) *</label>
                     <input id="np-entered-by" type="text" required maxlength="100" placeholder="Your name"
@@ -782,6 +789,11 @@
                         <option value="Accessories"></option>
                         <option value="Customer Relations"></option>
                     </datalist>
+                </div>
+                <div>
+                    <label class="font-bold text-slate-700 block mb-1">Branch *</label>
+                    <input id="np-branch" type="text" required maxlength="100" placeholder="e.g. Koramangala"
+                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-semibold text-slate-800 focus:outline-none focus:border-brand-500">
                 </div>
             </div>
 
@@ -856,6 +868,6 @@
     </div>
 </div>
 
-<script src="/static/app.js?v=20"></script>
+<script src="/static/app.js?v=21"></script>
 </body>
 </html>

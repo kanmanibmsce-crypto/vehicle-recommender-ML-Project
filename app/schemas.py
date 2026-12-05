@@ -101,6 +101,7 @@ class CustomerProfileIn(BaseModel):
     enquiry_date: str = Field("", max_length=10)
     entered_by: str = Field("", max_length=100)  # executive who entered the profile
     department: str = Field("", max_length=100)  # that executive's department
+    branch: str = Field("", max_length=100)      # that executive's branch
     budgetMin: float = Field(0, ge=0)
     budgetMax: float = Field(100, gt=0)
     fuels: list[str] = Field(default_factory=list)
