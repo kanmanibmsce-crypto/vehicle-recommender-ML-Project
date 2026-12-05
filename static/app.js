@@ -782,6 +782,7 @@ function loadLead(key) {
   if (!p) return;
   $("#active-lead-name").textContent = p.name;
   $("#active-lead-sub").textContent  = p.sub;
+  setActiveLeadEnteredBy(p.entered_by);
   $("#input-budget-min").value = p.budgetMin;
   $("#input-budget-max").value = p.budgetMax;
   updateBudgetDisplay();
@@ -830,6 +831,7 @@ function resetFilters() {
   $("#trans-strict").checked = false;
   $("#active-lead-name").textContent = "New Walk-in";
   $("#active-lead-sub").textContent  = "Set preferences below and click Recalculate.";
+  setActiveLeadEnteredBy("");
   showToast("Filters reset", "info");
 }
 
@@ -1358,7 +1360,7 @@ async function loadSavedProfiles() {
       const btn = document.createElement("button");
       btn.className = "px-3 py-1.5 pr-7 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 font-bold text-xs hover:bg-emerald-100 transition";
       btn.textContent = p.name;
-      btn.title = "Click to view profile";
+      btn.title = p.entered_by ? `Entered by ${p.entered_by} — click to view profile` : "Click to view profile";
       btn.onclick = () => showProfileDetail(p);
       const del = document.createElement("button");
       del.className = "absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-red-500 transition text-[11px] font-black leading-none";
@@ -1388,9 +1390,18 @@ async function deleteProfile(id) {
   loadSavedProfiles();
 }
 
+// Show "Entered by: <executive>" under the active customer, or hide it if unknown.
+function setActiveLeadEnteredBy(name) {
+  const row = $("#active-lead-entered-by");
+  if (!row) return;
+  $("#active-lead-entered-by-name").textContent = name || "";
+  row.classList.toggle("hidden", !name);
+}
+
 function loadProfileFromObj(p) {
   $("#active-lead-name").textContent = p.name;
   $("#active-lead-sub").textContent  = p.sub || "Saved profile";
+  setActiveLeadEnteredBy(p.entered_by);
   $("#input-budget-min").value = p.budgetMin;
   $("#input-budget-max").value = p.budgetMax;
   updateBudgetDisplay();
